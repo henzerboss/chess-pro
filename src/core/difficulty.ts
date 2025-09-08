@@ -1,0 +1,1 @@
+export type Difficulty = 'beginner' | 'casual' | 'club' | 'expert' | 'grandmaster';

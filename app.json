@@ -1,22 +1,30 @@
 {
   "expo": {
-    "name": "checkersPro",
-    "slug": "checkersPro",
+    "name": "ChessPro",
+    "slug": "ChessPro",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "checkerspro",
+    "scheme": "chesspro",
     "userInterfaceStyle": "automatic",
+    "assetBundlePatterns": [
+      "assets/**/*"
+    ],
     "newArchEnabled": true,
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": true,
+      "bundleIdentifier": "com.henzerboss.ChessPro",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
       "adaptiveIcon": {
         "foregroundImage": "./assets/images/adaptive-icon.png",
         "backgroundColor": "#ffffff"
       },
-      "edgeToEdgeEnabled": true
+      "edgeToEdgeEnabled": true,
+      "package": "com.henzerboss.ChessPro"
     },
     "web": {
       "bundler": "metro",
@@ -31,12 +39,20 @@
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 200,
           "resizeMode": "contain",
-          "backgroundColor": "#ffffff"
+          "backgroundColor": "#1C1C1E"
         }
-      ]
+      ],
+      "expo-localization",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "1f24f12d-6e0f-4be8-b1aa-0c9f11ab0886"
+      }
     }
   }
 }

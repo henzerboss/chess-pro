@@ -1,0 +1,225 @@
+<!-- assets/stockfish/stockfish-loader.html -->
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport"
+        content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover" />
+  <title>Stockfish Loader</title>
+</head>
+<body>
+<script>
+(function () {
+  function post(tag, payload) {
+    try {
+      const msg = typeof payload === 'string' ? payload : JSON.stringify(payload);
+      window.ReactNativeWebView?.postMessage(`[${tag}] ${msg}`);
+    } catch (_) {}
+  }
+
+  if (!window.STOCKFISH_WASM_BASE64) { post('BOOT_ERROR', 'No STOCKFISH_WASM_BASE64'); return; }
+  if (!window.STOCKFISH_JS_CODE && !window.STOCKFISH_JS_URI) { post('BOOT_ERROR', 'No JS code/uri'); return; }
+
+  // 1) wasm байты + жёсткая подмена instantiateWasm (в странице)
+  var wasmBytes;
+  try {
+    var bin = atob(String(window.STOCKFISH_WASM_BASE64));
+    wasmBytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) wasmBytes[i] = bin.charCodeAt(i);
+
+    window.Module = window.Module || {};
+    window.Module.wasmBinary = wasmBytes;
+    window.Module.locateFile = function () { return 'stockfish.wasm'; };
+    window.Module.instantiateWasm = function (imports, successCallback) {
+      try {
+        const mod = new WebAssembly.Module(wasmBytes);
+        const inst = new WebAssembly.Instance(mod, imports);
+        if (typeof successCallback === 'function') { successCallback(inst); return {}; }
+        return inst;
+      } catch (e) {
+        post('BOOT_ERROR', 'instantiateWasm(page): ' + (e && e.message ? e.message : e));
+        throw e;
+      }
+    };
+
+    const _fetch = self.fetch ? self.fetch.bind(self) : null;
+    self.fetch = function(resource, init) {
+      try {
+        const s = typeof resource === 'string' ? resource : (resource && resource.url) || '';
+        if (s.toLowerCase().includes('.wasm') || s.includes('nullnull')) {
+          return Promise.resolve(new Response(wasmBytes));
+        }
+      } catch(e) {}
+      return _fetch ? _fetch(resource, init) : Promise.reject(new Error('fetch not available'));
+    };
+
+    if (typeof WebAssembly !== 'undefined' && !WebAssembly.instantiateStreaming) {
+      WebAssembly.instantiateStreaming = async function (resp, importObject) {
+        const r = await resp; const ab = await r.arrayBuffer();
+        return WebAssembly.instantiate(ab, importObject);
+      };
+    }
+  } catch (e) {
+    post('BOOT_ERROR', 'prep_wasm: ' + (e && e.message ? e.message : e));
+    return;
+  }
+
+  // 2) Попытаться фабрику (если код экспортирует STOCKFISH()/Stockfish())
+  (function tryFactoryOrWorker() {
+    if (window.STOCKFISH_JS_URI) {
+      var s = document.createElement('script');
+      s.src = String(window.STOCKFISH_JS_URI);
+      s.async = true;
+      s.onload = afterFactoryLoaded;
+      s.onerror = function () { spawnWorker(); };
+      document.head.appendChild(s);
+    } else {
+      try {
+        (0, eval)(String(window.STOCKFISH_JS_CODE));
+        afterFactoryLoaded();
+      } catch (e) {
+        spawnWorker();
+      }
+    }
+
+    function afterFactoryLoaded() {
+      try {
+        var engine = null;
+        if (typeof STOCKFISH === 'function') {
+          var maybe = STOCKFISH();
+          if (maybe && typeof maybe.then === 'function') {
+            maybe.then(attachEngine).catch(function () { spawnWorker(); });
+            return;
+          } else {
+            engine = maybe;
+          }
+        } else if (typeof Stockfish === 'function') {
+          engine = Stockfish();
+        }
+
+        if (!engine) { spawnWorker(); return; }
+        attachEngine(engine);
+      } catch (_) {
+        spawnWorker();
+      }
+    }
+  })();
+
+  // 3) Фолбэк: WebWorker с eval JS-кода + явный instantiateWasm
+  function spawnWorker() {
+    try {
+      var workerSrc = `
+        (function(){
+          function safePost(msg){ try{ postMessage(String(msg)); }catch(_){} }
+          try{
+            var bin = atob(${JSON.stringify(String(window.STOCKFISH_WASM_BASE64))});
+            var wasmBytes = new Uint8Array(bin.length);
+            for (var i = 0; i < bin.length; i++) wasmBytes[i] = bin.charCodeAt(i);
+
+            self.Module = self.Module || {};
+            self.Module.wasmBinary = wasmBytes;
+            self.Module.locateFile = function(){ return 'stockfish.wasm'; };
+            self.Module.instantiateWasm = function(imports, successCallback){
+              try{
+                var mod = new WebAssembly.Module(wasmBytes);
+                var inst = new WebAssembly.Instance(mod, imports);
+                if (typeof successCallback === 'function') { successCallback(inst); return {}; }
+                return inst;
+              }catch(e){
+                safePost('[WORKER_ERROR] instantiateWasm(worker): ' + (e && e.message ? e.message : e));
+                throw e;
+              }
+            };
+
+            var _fetch = self.fetch ? self.fetch.bind(self) : null;
+            self.fetch = function(resource, init){
+              try{
+                var s = typeof resource === 'string' ? resource : (resource && resource.url) || '';
+                if (s.toLowerCase().includes('.wasm') || s.includes('nullnull')) {
+                  return Promise.resolve(new Response(wasmBytes));
+                }
+              }catch(e){}
+              return _fetch ? _fetch(resource, init) : Promise.reject(new Error('fetch not available'));
+            };
+          }catch(e){
+            safePost('[WORKER_ERROR] wasm prep: ' + (e && e.message ? e.message : e));
+          }
+
+          try {
+            var jsCode = ${window.STOCKFISH_JS_CODE ? JSON.stringify(String(window.STOCKFISH_JS_CODE)) : '""'};
+            if (jsCode) {
+              (0, eval)(jsCode);
+            } else {
+              try { importScripts(${JSON.stringify(String(window.STOCKFISH_JS_URI || ''))}); }
+              catch(e) { safePost('[WORKER_ERROR] importScripts: ' + (e && e.message ? e.message : e)); }
+            }
+          } catch(e) {
+            safePost('[WORKER_ERROR] eval JS: ' + (e && e.message ? e.message : e));
+          }
+        })();
+      `;
+
+      var blob = new Blob([workerSrc], { type: 'application/javascript' });
+      var url  = URL.createObjectURL(blob);
+      var worker = new Worker(url);
+
+      // Все сообщения движка напрямую в RN
+      worker.onmessage = function(e) {
+        window.ReactNativeWebView?.postMessage(e && e.data ? String(e.data) : String(e));
+      };
+      worker.onerror = function(e) {
+        var details = (e && e.message ? e.message : String(e)) +
+                      (e && e.filename ? (' @ ' + e.filename) : '') +
+                      (e && e.lineno ? (':' + e.lineno) : '') +
+                      (e && e.colno ? (':' + e.colno) : '');
+        window.ReactNativeWebView?.postMessage('[WORKER_ERROR] ' + details);
+      };
+
+      // Проксируем команды RN → Stockfish
+      function onRNMessage(ev) {
+        try { worker.postMessage(ev.data); }
+        catch (e) { window.ReactNativeWebView?.postMessage('[BOOT_ERROR] post to worker failed: ' + e); }
+      }
+      window.addEventListener('message', onRNMessage);
+      document.addEventListener('message', onRNMessage);
+
+      // Первичная инициализация UCI
+      setTimeout(function(){
+        try { worker.postMessage('uci'); } catch(e){}
+        setTimeout(function(){ try{ worker.postMessage('isready'); }catch(e){} }, 150);
+      }, 0);
+    } catch (e) {
+      window.ReactNativeWebView?.postMessage('[BOOT_ERROR] spawn_worker: ' + (e && e.message ? e.message : e));
+    }
+  }
+
+  // 4) Если удалось получить "фабричный" engine
+  function attachEngine(engine) {
+    if (engine.addMessageListener) {
+      engine.addMessageListener(function (line) {
+        window.ReactNativeWebView?.postMessage(String(line));
+      });
+    } else if ('onmessage' in engine) {
+      engine.onmessage = function (e) {
+        window.ReactNativeWebView?.postMessage(e && e.data ? String(e.data) : String(e));
+      };
+    }
+
+    function onRNMessage(ev) {
+      try { engine.postMessage(ev.data); }
+      catch (e) { post('BOOT_ERROR', 'postMessage to engine failed: ' + e); }
+    }
+    window.addEventListener('message', onRNMessage);
+    document.addEventListener('message', onRNMessage);
+
+    try {
+      engine.postMessage('uci');
+      setTimeout(function () { engine.postMessage('isready'); }, 150);
+    } catch (e) {
+      post('BOOT_ERROR', 'send_uci: ' + e);
+    }
+  }
+})();
+</script>
+</body>
+</html>

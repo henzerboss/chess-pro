@@ -1,50 +1,101 @@
-# Welcome to your Expo app 👋
+# Chess Pro (Expo / React Native)
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A mobile chess app powered by the Stockfish chess engine. Built with Expo and React Native.
 
-## Get started
+- **Repository:** https://github.com/henzerboss/chess-pro
+- **Engine build used in this app:** https://github.com/henzerboss/stockfish.js/releases/tag/vNN-evsi1
 
-1. Install dependencies
+> This app bundles a prebuilt Stockfish engine (WASM + JS wrapper). In accordance with GPL‑3.0, the exact corresponding sources and build scripts are publicly available at the link above.
 
-   ```bash
-   npm install
-   ```
+---
 
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Getting Started
 
 ```bash
-npm run reset-project
+# Install dependencies
+npm install
+
+# Start in development
+npx expo start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Open in:
+- **Android emulator** or **iOS simulator**
+- **Expo Go** (limited)
+- A **development build** for full native modules support.
 
-## Learn more
+---
 
-To learn more about developing your project with Expo, look at the following resources:
+## Features
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+- Chess rules, legal move generation, checks/checkmates, castling, en passant, promotion
+- Stockfish-powered AI with multiple difficulties
+- Move hints (via stronger engine depth/skill)
+- Localized UI (EN, RU, ES, IT, PT, FR, DE, ZH)
+- Light/Dark/System themes
+- Statistics and simple settings
 
-## Join the community
+---
 
-Join our community of developers creating universal apps.
+## Engine & Licensing (Compliance)
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+This application bundles the **Stockfish** chess engine.
+
+- **Upstream project:** https://stockfishchess.org
+- **Upstream source:** https://github.com/official-stockfish/Stockfish
+- **JavaScript/WASM port used:** https://github.com/nmrugg/stockfish.js (GPL‑3.0)
+- **Exact sources for the binary shipped in this app:**  
+  https://github.com/henzerboss/stockfish.js/releases/tag/vNN-evsi1
+
+The engine is licensed under **GPL‑3.0-only**. Therefore, this repository is published under GPL‑3.0 and includes this written offer: **You may obtain the complete corresponding source code of the engine we ship** via the release link above or by contacting **support@evsi.store**.
+
+See [`LICENSE`](./LICENSE) and [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md) for full details.
+
+> **Note:** The Stockfish binary used in the app must always have matching public sources. When you update the embedded engine, publish a new release in your fork and update the link shown above (and in the app’s Settings → “Licenses & Credits”).
+
+---
+
+## Updating the bundled engine
+
+1. Fork/maintain: https://github.com/nmrugg/stockfish.js  
+2. Build your WASM/JS artifacts.
+3. Create a GitHub Release in your fork with a **new tag** (e.g. `vNN-evsi2`) and attach the artifacts (`stockfish.wasm`, wrapper JS).
+4. Update the constant in `src/screens/SettingsScreen.tsx`:
+
+```ts
+// Update to your new tag:
+const STOCKFISH_SRC_URL =
+  'https://github.com/henzerboss/stockfish.js/releases/tag/vNN-evsi1';
+```
+
+5. Rebuild and ship the app.
+
+---
+
+## Third‑party Assets
+
+- **Stockfish** (engine): GPL‑3.0 (see above)
+- **Font Awesome Free** icons (via `@expo/vector-icons`):  
+  - Icons: **CC BY 4.0**  
+  - Fonts: **SIL OFL 1.1**  
+  - Code: **MIT**  
+  https://fontawesome.com/license/free
+- (Optional) **MaterialCommunityIcons** (via `@expo/vector-icons`): **Apache‑2.0**  
+  https://github.com/Templarian/MaterialDesign
+
+Full texts and links: [`THIRD_PARTY_LICENSES.md`](./THIRD_PARTY_LICENSES.md).
+
+---
+
+## Credits
+
+- App by **evsi.store** — https://evsi.store  
+  Support: **support@evsi.store**
+- Stockfish authors and contributors
+- nmrugg — JavaScript/WASM port
+
+---
+
+## License
+
+This project is licensed under **GPL‑3.0-only**. See [`LICENSE`](./LICENSE).
